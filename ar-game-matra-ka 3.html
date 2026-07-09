@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>AR เกมมาตรา กา — จับคำไม่มีตัวสะกด</title>
+  <style>
+    :root {
+      --sky: #6ed8ff;
+      --sun: #ffd85c;
+      --grass: #52d273;
+      --pink: #ff76b7;
+      --mint: #80f0c6;
+      --ink: #24304f;
+      --white: #fffaf1;
+      --shadow: rgba(33, 44, 75, 0.22);
+      --danger: #ff5f70;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      font-family: "Tahoma", "Noto Sans Thai", "Leelawadee UI", sans-serif;
+      color: var(--ink);
+      background: #bfefff;
+    }
+
+    button {
+      font: inherit;
+      border: 0;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .app {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      min-height: 540px;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 15% 12%, rgba(255, 255, 255, 0.85) 0 4%, transparent 4.5%),
+        radial-gradient(circle at 78% 18%, rgba(255, 255, 255, 0.72) 0 6%, transparent 6.6%),
+        linear-gradient(180deg, #7fe2ff 0%, #cdf7ff 55%, #7de48b 56%, #50cb68 100%);
+    }
+
+    /* Simulated mobile camera / AR viewfinder scene. */
+    .camera-layer {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background:
+        linear-gradient(90deg, rgba(255,255,255,.16) 1px, transparent 1px),
+        linear-gradient(0deg, rgba(255,255,255,.13) 1px, transparent 1px);
+      background-size: 42px 42px;
+    }
+
+    .camera-layer::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 50% 8%, rgba(255,255,255,.45), transparent 22%),
+        linear-gradient(120deg, rgba(255,255,255,.12), transparent 35%, rgba(255,255,255,.12) 62%, transparent);
+      mix-blend-mode: screen;
+    }
+
+    .scan-line {
+      position: absolute;
+      left: 5vw;
+      right: 5vw;
+      top: 17%;
+      height: 3px;
+      border-radius: 99px;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,.86), transparent);
+      box-shadow: 0 0 18px rgba(128, 240, 198, 0.9);
+      animation: scan 5.5s ease-in-out infinite;
+      opacity: .8;
+    }
+
+    @keyframes scan {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(48dvh); }
+    }
+
+    .classroom {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .board {
+      position: absolute;
+      left: clamp(14px, 6vw, 78px);
+      top: clamp(104px, 20dvh, 180px);
+      width: clamp(155px, 24vw, 320px);
+      height: clamp(86px, 13vw, 176px);
+      border: 8px solid #c68d4e;
+      border-radius: 8px;
+      background: #3aa86b;
+      box-shadow: 0 14px 28px rgba(18, 81, 70, .22);
+      opacity: .34;
+    }
+
+    .board::after {
+      content: "ก  า";
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      color: rgba(255,255,255,.78);
+      font-size: clamp(28px, 5vw, 64px);
+      font-weight: 900;
+    }
+
+    .window {
+      position: absolute;
+      right: clamp(18px, 8vw, 120px);
+      top: clamp(118px, 21dvh, 210px);
+      width: clamp(96px, 17vw, 210px);
+      height: clamp(96px, 17vw, 210px);
+      border: 8px solid rgba(255,255,255,.86);
+      border-radius: 18px;
+      background: linear-gradient(135deg, rgba(255,255,255,.38), rgba(138,231,255,.25));
+      box-shadow: inset 0 0 0 4px rgba(87,170,214,.28);
+      opacity: .42;
+    }
+
+    .window::before,
+    .window::after {
+      content: "";
+      position: absolute;
+      background: rgba(255,255,255,.78);
+    }
+
+    .window::before {
+      left: 50%;
+      top: 0;
+      width: 6px;
+      height: 100%;
+      transform: translateX(-50%);
+    }
+
+    .window::after {
+      left: 0;
+      top: 50%;
+      width: 100%;
+      height: 6px;
+      transform: translateY(-50%);
+    }
+
+    .hill {
+      position: absolute;
+      left: -8vw;
+      right: -8vw;
+      bottom: -13dvh;
+      height: 38dvh;
+      border-radius: 50% 50% 0 0;
+      background:
+        radial-gradient(circle at 23% 20%, rgba(255,255,255,.38) 0 2%, transparent 2.6%),
+        radial-gradient(circle at 70% 30%, rgba(255,255,255,.3) 0 1.8%, transparent 2.4%),
+        linear-gradient(180deg, #8cf287, #41bd60);
+      opacity: .9;
+    }
+
+    .screen {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: clamp(14px, 4vw, 32px);
+      z-index: 10;
+    }
+
+    .screen.active {
+      display: flex;
+    }
+
+    .panel {
+      width: min(760px, 94vw);
+      border: 4px solid rgba(255,255,255,.9);
+      border-radius: 28px;
+      padding: clamp(20px, 5vw, 40px);
+      text-align: center;
+      background: rgba(255, 250, 241, 0.92);
+      box-shadow: 0 24px 58px rgba(36, 48, 79, 0.26);
+      backdrop-filter: blur(10px);
+    }
+
+    h1 {
+      margin: 0 0 12px;
+      font-size: clamp(32px, 7vw, 64px);
+      line-height: 1.12;
+      color: #174e8f;
+      text-shadow: 0 3px 0 rgba(255,255,255,.85);
+    }
+
+    .subtitle {
+      margin: 0 auto 22px;
+      max-width: 620px;
+      font-size: clamp(20px, 3.6vw, 30px);
+      line-height: 1.45;
+      font-weight: 800;
+    }
+
+    .hint-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin: 18px 0 28px;
+    }
+
+    .hint-chip {
+      min-width: 72px;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: clamp(18px, 3vw, 24px);
+      font-weight: 900;
+      background: #fff;
+      box-shadow: 0 8px 0 rgba(52, 134, 223, .16);
+    }
+
+    .big-button {
+      min-width: min(360px, 86vw);
+      min-height: 72px;
+      padding: 16px 28px;
+      border-radius: 24px;
+      color: #173359;
+      font-size: clamp(25px, 5vw, 38px);
+      font-weight: 900;
+      background: linear-gradient(180deg, #ffe56e, #ffb84c);
+      box-shadow: 0 10px 0 #df7d25, 0 18px 28px rgba(36, 48, 79, .22);
+      transition: transform .12s ease, box-shadow .12s ease;
+    }
+
+    .big-button:active {
+      transform: translateY(7px) scale(.99);
+      box-shadow: 0 3px 0 #df7d25, 0 10px 18px rgba(36, 48, 79, .18);
+    }
+
+    .game-ui {
+      position: absolute;
+      inset: 0;
+      display: none;
+      z-index: 4;
+    }
+
+    .game-ui.active {
+      display: block;
+    }
+
+    .top-bar {
+      position: absolute;
+      top: max(10px, env(safe-area-inset-top));
+      left: 50%;
+      width: min(1060px, calc(100vw - 20px));
+      transform: translateX(-50%);
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      align-items: start;
+      z-index: 5;
+    }
+
+    .mission {
+      min-height: 74px;
+      padding: 12px clamp(14px, 3vw, 26px);
+      border: 3px solid rgba(255,255,255,.9);
+      border-radius: 22px;
+      background: rgba(255,250,241,.88);
+      box-shadow: 0 14px 30px rgba(36,48,79,.18);
+      backdrop-filter: blur(8px);
+    }
+
+    .mission-title {
+      margin: 0;
+      font-size: clamp(22px, 4.5vw, 38px);
+      line-height: 1.16;
+      font-weight: 900;
+      color: #115d93;
+    }
+
+    .mission-rule {
+      display: block;
+      margin-top: 4px;
+      font-size: clamp(14px, 2.7vw, 20px);
+      font-weight: 800;
+      color: #3b5b78;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, auto);
+      gap: 8px;
+    }
+
+    .stat {
+      min-width: 88px;
+      padding: 10px 12px;
+      border-radius: 18px;
+      background: rgba(255,255,255,.88);
+      border: 3px solid rgba(255,255,255,.9);
+      box-shadow: 0 10px 22px rgba(36,48,79,.16);
+      text-align: center;
+      backdrop-filter: blur(8px);
+    }
+
+    .stat-label {
+      display: block;
+      font-size: 13px;
+      font-weight: 900;
+      color: #607082;
+    }
+
+    .stat-value {
+      display: block;
+      min-width: 56px;
+      font-size: clamp(22px, 4vw, 32px);
+      line-height: 1.05;
+      font-weight: 900;
+      color: #20315b;
+    }
+
+    .hearts {
+      color: var(--danger);
+      letter-spacing: 2px;
+      white-space: nowrap;
+    }
+
+    .play-area {
+      position: absolute;
+      inset: 92px 0 0;
+      overflow: hidden;
+      z-index: 3;
+    }
+
+    .word-object {
+      position: absolute;
+      width: clamp(112px, 22vw, 178px);
+      height: clamp(76px, 14vw, 116px);
+      display: grid;
+      place-items: center;
+      border: 4px solid rgba(255,255,255,.92);
+      color: #1d3562;
+      font-size: clamp(26px, 5.2vw, 43px);
+      font-weight: 900;
+      line-height: 1;
+      text-align: center;
+      text-shadow: 0 2px 0 rgba(255,255,255,.8);
+      filter: drop-shadow(0 12px 12px rgba(33,44,75,.18));
+      animation: floatUp var(--duration) linear forwards, sway 2.8s ease-in-out infinite;
+      touch-action: manipulation;
+      will-change: transform, opacity;
+    }
+
+    .word-object.correct {
+      outline: 5px solid rgba(121, 245, 164, .75);
+    }
+
+    .shape-balloon {
+      border-radius: 54% 54% 48% 48%;
+      background: radial-gradient(circle at 35% 25%, #fff 0 9%, transparent 10%), linear-gradient(145deg, #ff86c8, #ffca4f);
+    }
+
+    .shape-balloon::after {
+      content: "";
+      position: absolute;
+      bottom: -15px;
+      left: 50%;
+      width: 18px;
+      height: 18px;
+      transform: translateX(-50%) rotate(45deg);
+      background: #ffb34a;
+      border-right: 3px solid rgba(255,255,255,.7);
+      border-bottom: 3px solid rgba(255,255,255,.7);
+      border-radius: 0 0 5px 0;
+    }
+
+    .shape-cloud {
+      height: clamp(68px, 13vw, 104px);
+      border-radius: 999px;
+      background: linear-gradient(180deg, #ffffff, #ccf6ff);
+    }
+
+    .shape-cloud::before,
+    .shape-cloud::after {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      border-radius: 50%;
+      background: inherit;
+      border: inherit;
+    }
+
+    .shape-cloud::before {
+      width: 48%;
+      height: 72%;
+      left: 12%;
+      top: -22%;
+    }
+
+    .shape-cloud::after {
+      width: 44%;
+      height: 64%;
+      right: 14%;
+      top: -17%;
+    }
+
+    .shape-leaf {
+      border-radius: 72% 18% 72% 18%;
+      background: linear-gradient(145deg, #b5ff66, #28c97c);
+      transform: rotate(-12deg);
+    }
+
+    .shape-leaf span {
+      transform: rotate(12deg);
+    }
+
+    .shape-fish {
+      width: clamp(130px, 24vw, 198px);
+      border-radius: 56% 42% 42% 56%;
+      background: radial-gradient(circle at 20% 34%, #1a315c 0 4px, transparent 5px), linear-gradient(145deg, #7bf0ff, #6f8eff 72%);
+    }
+
+    .shape-fish::after {
+      content: "";
+      position: absolute;
+      right: -23px;
+      top: 50%;
+      width: 42px;
+      height: 42px;
+      background: #6f8eff;
+      border: 4px solid rgba(255,255,255,.9);
+      border-left: 0;
+      transform: translateY(-50%) rotate(45deg);
+      border-radius: 8px 80% 8px 80%;
+      z-index: -1;
+    }
+
+    .word-object span {
+      display: block;
+      max-width: 92%;
+      overflow-wrap: normal;
+      white-space: nowrap;
+    }
+
+    @keyframes floatUp {
+      from {
+        transform: translate3d(0, 0, 0) scale(.98);
+        opacity: .98;
+      }
+      to {
+        transform: translate3d(var(--drift), -116dvh, 0) scale(1.06);
+        opacity: .04;
+      }
+    }
+
+    @keyframes sway {
+      0%, 100% { margin-left: 0; }
+      50% { margin-left: 14px; }
+    }
+
+    .toast {
+      position: absolute;
+      left: 50%;
+      top: 49%;
+      z-index: 7;
+      min-width: min(420px, 82vw);
+      max-width: 90vw;
+      padding: 14px 22px;
+      border-radius: 22px;
+      text-align: center;
+      font-size: clamp(24px, 5vw, 44px);
+      font-weight: 900;
+      background: rgba(255,255,255,.94);
+      box-shadow: 0 20px 42px rgba(36,48,79,.22);
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, 22px) scale(.9);
+    }
+
+    .toast.show {
+      animation: popToast 1s ease both;
+    }
+
+    .toast.good {
+      color: #0d9d58;
+      border: 4px solid #77ee9f;
+    }
+
+    .toast.bad {
+      color: #db3151;
+      border: 4px solid #ff9aaa;
+      font-size: clamp(20px, 4vw, 33px);
+    }
+
+    @keyframes popToast {
+      0% { opacity: 0; transform: translate(-50%, 22px) scale(.9); }
+      18% { opacity: 1; transform: translate(-50%, 0) scale(1.04); }
+      82% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -18px) scale(.96); }
+    }
+
+    .sparkle {
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      z-index: 8;
+      pointer-events: none;
+      background: #ffe14f;
+      clip-path: polygon(50% 0%, 62% 34%, 98% 35%, 69% 57%, 79% 91%, 50% 70%, 21% 91%, 31% 57%, 2% 35%, 38% 34%);
+      animation: sparkle .85s ease-out forwards;
+    }
+
+    .confetti {
+      position: absolute;
+      z-index: 8;
+      width: 10px;
+      height: 18px;
+      border-radius: 4px;
+      pointer-events: none;
+      animation: confetti .95s ease-out forwards;
+    }
+
+    @keyframes sparkle {
+      from { opacity: 1; transform: translate(0, 0) rotate(0) scale(.6); }
+      to { opacity: 0; transform: translate(var(--x), var(--y)) rotate(280deg) scale(1.35); }
+    }
+
+    @keyframes confetti {
+      from { opacity: 1; transform: translate(0, 0) rotate(0); }
+      to { opacity: 0; transform: translate(var(--x), var(--y)) rotate(540deg); }
+    }
+
+    .reticle {
+      position: absolute;
+      inset: 16px;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .corner {
+      position: absolute;
+      width: 54px;
+      height: 54px;
+      border-color: rgba(255,255,255,.62);
+      border-style: solid;
+    }
+
+    .corner.tl { top: 0; left: 0; border-width: 5px 0 0 5px; border-radius: 18px 0 0 0; }
+    .corner.tr { top: 0; right: 0; border-width: 5px 5px 0 0; border-radius: 0 18px 0 0; }
+    .corner.bl { bottom: 0; left: 0; border-width: 0 0 5px 5px; border-radius: 0 0 0 18px; }
+    .corner.br { bottom: 0; right: 0; border-width: 0 5px 5px 0; border-radius: 0 0 18px 0; }
+
+    .final-score {
+      margin: 10px 0 12px;
+      font-size: clamp(48px, 12vw, 90px);
+      font-weight: 900;
+      color: #ff5c92;
+      text-shadow: 0 4px 0 #fff;
+    }
+
+    .message {
+      margin: 0 0 26px;
+      font-size: clamp(20px, 4vw, 32px);
+      line-height: 1.35;
+      font-weight: 900;
+      color: #235172;
+    }
+
+    @media (max-width: 720px) {
+      .app {
+        min-height: 100dvh;
+      }
+
+      .top-bar {
+        grid-template-columns: 1fr;
+      }
+
+      .stats {
+        grid-template-columns: repeat(3, 1fr);
+      }
+
+      .stat {
+        min-width: 0;
+        padding: 8px 6px;
+      }
+
+      .play-area {
+        top: 164px;
+      }
+
+      .panel {
+        border-radius: 22px;
+      }
+    }
+
+    @media (max-width: 390px) {
+      .stats {
+        gap: 5px;
+      }
+
+      .stat-label {
+        font-size: 11px;
+      }
+
+      .play-area {
+        top: 158px;
+      }
+
+      .word-object {
+        width: 112px;
+        height: 76px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app" id="app">
+    <div class="camera-layer"></div>
+    <div class="classroom" aria-hidden="true">
+      <div class="board"></div>
+      <div class="window"></div>
+      <div class="hill"></div>
+    </div>
+    <div class="scan-line" aria-hidden="true"></div>
+    <div class="reticle" aria-hidden="true">
+      <div class="corner tl"></div>
+      <div class="corner tr"></div>
+      <div class="corner bl"></div>
+      <div class="corner br"></div>
+    </div>
+
+    <section class="screen active" id="startScreen" aria-labelledby="gameTitle">
+      <div class="panel">
+        <h1 id="gameTitle">AR เกมมาตรา กา</h1>
+        <p class="subtitle">จับคำไม่มีตัวสะกดในอากาศ<br />มาตรา กา คือคำที่ไม่มีตัวสะกด</p>
+        <div class="hint-row" aria-label="ตัวอย่างคำมาตรา กา">
+          <span class="hint-chip">กา</span>
+          <span class="hint-chip">ปู</span>
+          <span class="hint-chip">ใจ</span>
+          <span class="hint-chip">เรือ</span>
+          <span class="hint-chip">ภูเขา</span>
+        </div>
+        <button class="big-button" id="startButton" type="button">เริ่มเล่น</button>
+      </div>
+    </section>
+
+    <section class="game-ui" id="gameScreen" aria-label="หน้าเล่นเกม">
+      <header class="top-bar">
+        <div class="mission">
+          <p class="mission-title">เลือกคำที่อยู่ในมาตรา กา</p>
+          <span class="mission-rule">แตะเฉพาะคำที่ไม่มีตัวสะกด</span>
+        </div>
+        <div class="stats" aria-label="คะแนน เวลา และหัวใจ">
+          <div class="stat">
+            <span class="stat-label">คะแนน</span>
+            <span class="stat-value" id="scoreText">0</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">เวลา</span>
+            <span class="stat-value" id="timeText">60</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">ชีวิต</span>
+            <span class="stat-value hearts" id="lifeText">♥♥♥</span>
+          </div>
+        </div>
+      </header>
+      <div class="play-area" id="playArea"></div>
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    </section>
+
+    <section class="screen" id="endScreen" aria-labelledby="endTitle">
+      <div class="panel">
+        <h1 id="endTitle">หมดเวลาแล้ว!</h1>
+        <div class="final-score" id="finalScore">0</div>
+        <p class="message" id="finalMessage">เก่งมาก ฝึกจับคำมาตรา กา ได้ดีขึ้นแล้ว</p>
+        <button class="big-button" id="restartButton" type="button">เล่นอีกครั้ง</button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const correctWords = [
+        "กา", "มา", "ตา", "ปู", "ดู", "งู", "หู", "มือ", "ใจ", "ไฟ",
+        "เรือ", "เสือ", "ปลา", "เวลา", "ภูเขา", "นาฬิกา", "กระทะ", "มะละกอ"
+      ];
+
+      const decoyWords = [
+        "บ้าน", "แมว", "กบ", "นก", "รถ", "ดิน", "ดาว", "ขวด",
+        "ผัก", "ขนม", "แจกัน", "โรงเรียน"
+      ];
+
+      const shapes = ["shape-balloon", "shape-cloud", "shape-leaf", "shape-fish"];
+      const colors = ["#ff86c8", "#ffe16c", "#82f0b7", "#79d8ff", "#ffb26e", "#bda0ff"];
+
+      const startScreen = document.getElementById("startScreen");
+      const gameScreen = document.getElementById("gameScreen");
+      const endScreen = document.getElementById("endScreen");
+      const playArea = document.getElementById("playArea");
+      const scoreText = document.getElementById("scoreText");
+      const timeText = document.getElementById("timeText");
+      const lifeText = document.getElementById("lifeText");
+      const toast = document.getElementById("toast");
+      const finalScore = document.getElementById("finalScore");
+      const finalMessage = document.getElementById("finalMessage");
+      const startButton = document.getElementById("startButton");
+      const restartButton = document.getElementById("restartButton");
+
+      let score = 0;
+      let timeLeft = 60;
+      let lives = 3;
+      let isPlaying = false;
+      let spawnTimer = null;
+      let countdownTimer = null;
+      let audioContext = null;
+
+      function randomItem(list) {
+        return list[Math.floor(Math.random() * list.length)];
+      }
+
+      function setupAudio() {
+        if (!audioContext) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          audioContext = new AudioCtx();
+        }
+        if (audioContext.state === "suspended") {
+          audioContext.resume();
+        }
+      }
+
+      // Small Web Audio tones keep the game self-contained without sound files.
+      function playTone(type) {
+        if (!audioContext) return;
+        const now = audioContext.currentTime;
+        const gain = audioContext.createGain();
+        gain.connect(audioContext.destination);
+
+        if (type === "correct") {
+          [523.25, 659.25, 783.99].forEach((frequency, index) => {
+            const osc = audioContext.createOscillator();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(frequency, now + index * 0.08);
+            osc.connect(gain);
+            osc.start(now + index * 0.08);
+            osc.stop(now + index * 0.08 + 0.12);
+          });
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(0.18, now + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.38);
+        } else {
+          const osc = audioContext.createOscillator();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.exponentialRampToValueAtTime(150, now + 0.22);
+          osc.connect(gain);
+          osc.start(now);
+          osc.stop(now + 0.26);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(0.14, now + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.26);
+        }
+      }
+
+      function showScreen(screen) {
+        startScreen.classList.toggle("active", screen === "start");
+        gameScreen.classList.toggle("active", screen === "game");
+        endScreen.classList.toggle("active", screen === "end");
+      }
+
+      function updateStats() {
+        scoreText.textContent = score;
+        timeText.textContent = timeLeft;
+        lifeText.textContent = "♥".repeat(lives) + "♡".repeat(3 - lives);
+      }
+
+      function showToast(message, status) {
+        toast.textContent = message;
+        toast.className = `toast ${status} show`;
+        window.clearTimeout(showToast.timeout);
+        showToast.timeout = window.setTimeout(() => {
+          toast.className = "toast";
+        }, 1000);
+      }
+
+      function makeBurst(x, y) {
+        for (let i = 0; i < 16; i++) {
+          const piece = document.createElement("span");
+          const isStar = i % 3 === 0;
+          piece.className = isStar ? "sparkle" : "confetti";
+          piece.style.left = `${x}px`;
+          piece.style.top = `${y}px`;
+          piece.style.background = randomItem(colors);
+          piece.style.setProperty("--x", `${Math.cos(i * 0.9) * (40 + Math.random() * 64)}px`);
+          piece.style.setProperty("--y", `${Math.sin(i * 0.9) * (40 + Math.random() * 64)}px`);
+          document.body.appendChild(piece);
+          piece.addEventListener("animationend", () => piece.remove(), { once: true });
+        }
+      }
+
+      function createWordObject() {
+        if (!isPlaying) return;
+
+        const isCorrect = Math.random() < 0.62;
+        const word = isCorrect ? randomItem(correctWords) : randomItem(decoyWords);
+        const item = document.createElement("button");
+        const shape = randomItem(shapes);
+        const width = Math.min(window.innerWidth * 0.28, 198);
+        const left = Math.max(8, Math.random() * (playArea.clientWidth - width - 16));
+        const duration = 9 + Math.random() * 5;
+
+        item.type = "button";
+        item.className = `word-object ${shape}`;
+        item.dataset.correct = String(isCorrect);
+        item.dataset.used = "false";
+        item.style.left = `${left}px`;
+        item.style.top = `${playArea.clientHeight + 22}px`;
+        item.style.setProperty("--duration", `${duration}s`);
+        item.style.setProperty("--drift", `${-44 + Math.random() * 88}px`);
+        item.innerHTML = `<span>${word}</span>`;
+        item.setAttribute("aria-label", `คำว่า ${word}`);
+
+        item.addEventListener("pointerdown", handleWordTap);
+        item.addEventListener("animationend", () => item.remove(), { once: true });
+        playArea.appendChild(item);
+      }
+
+      function handleWordTap(event) {
+        const item = event.currentTarget;
+        if (!isPlaying || item.dataset.used === "true") return;
+        item.dataset.used = "true";
+
+        const rect = item.getBoundingClientRect();
+        const x = rect.left + rect.width / 2;
+        const y = rect.top + rect.height / 2;
+
+        if (item.dataset.correct === "true") {
+          score += 10;
+          updateStats();
+          showToast("ถูกต้อง! +10", "good");
+          playTone("correct");
+          makeBurst(x, y);
+          item.remove();
+          return;
+        }
+
+        lives -= 1;
+        updateStats();
+        showToast("ลองใหม่อีกครั้ง คำนี้มีตัวสะกด", "bad");
+        playTone("wrong");
+        item.style.opacity = "0.35";
+        item.style.transform = "scale(.88)";
+        window.setTimeout(() => item.remove(), 260);
+
+        if (lives <= 0) {
+          endGame();
+        }
+      }
+
+      function spawnWave() {
+        const count = window.innerWidth < 560 ? 2 : 3;
+        for (let i = 0; i < count; i++) {
+          window.setTimeout(createWordObject, i * 420);
+        }
+      }
+
+      function startGame() {
+        setupAudio();
+        score = 0;
+        timeLeft = 60;
+        lives = 3;
+        isPlaying = true;
+        playArea.innerHTML = "";
+        updateStats();
+        showScreen("game");
+        spawnWave();
+
+        spawnTimer = window.setInterval(spawnWave, 2200);
+        countdownTimer = window.setInterval(() => {
+          timeLeft -= 1;
+          updateStats();
+          if (timeLeft <= 0) {
+            endGame();
+          }
+        }, 1000);
+      }
+
+      function endGame() {
+        if (!isPlaying) return;
+        isPlaying = false;
+        window.clearInterval(spawnTimer);
+        window.clearInterval(countdownTimer);
+        playArea.innerHTML = "";
+        finalScore.textContent = `${score} คะแนน`;
+
+        if (score >= 180) {
+          finalMessage.textContent = "ยอดเยี่ยมมาก จับคำมาตรา กา ได้คล่องแล้ว";
+        } else if (score >= 100) {
+          finalMessage.textContent = "เก่งมาก ฝึกอีกนิดจะจำคำไม่มีตัวสะกดได้แม่นขึ้น";
+        } else {
+          finalMessage.textContent = "สู้ ๆ นะ ลองเล่นอีกครั้งแล้วมองหาคำที่ไม่มีตัวสะกด";
+        }
+
+        showScreen("end");
+      }
+
+      startButton.addEventListener("click", startGame);
+      restartButton.addEventListener("click", startGame);
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden && isPlaying) {
+          window.clearInterval(spawnTimer);
+          window.clearInterval(countdownTimer);
+        } else if (!document.hidden && isPlaying) {
+          spawnTimer = window.setInterval(spawnWave, 2200);
+          countdownTimer = window.setInterval(() => {
+            timeLeft -= 1;
+            updateStats();
+            if (timeLeft <= 0) endGame();
+          }, 1000);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
